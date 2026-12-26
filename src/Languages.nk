@@ -1,7 +1,7 @@
 !{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
 
 Inputs : Type
-Inputs = { fidget : O.StoreRef, conform : O.StoreRef, lint : O.StoreRef,
+Inputs = { nvimNaktam : O.StoreRef, fidget : O.StoreRef, conform : O.StoreRef, lint : O.StoreRef,
            lspconfig : O.StoreRef, cmpLsp : O.StoreRef }
 
 profile : Inputs -> E.Module
@@ -32,6 +32,8 @@ profile = p => {
                           nix = ["nixfmt"], rust = ["rustfmt"] };
   bind = key => method => desc => E.lspKey E.Normal key desc (E.Lsp method);
   E.module "Languages" [
+    -- The plugin owns filetype detection, LSP startup and naktam-std:// buffers.
+    G.runtime "nvim-naktam" [p.nvimNaktam],
     G.setup { package = p.fidget, entry = "fidget", requires = [] } [],
     G.configure { package = p.lspconfig, entry = "lspconfig", requires = [p.cmpLsp] } """
 local settings = ${U.render settings}

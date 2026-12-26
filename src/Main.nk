@@ -7,6 +7,8 @@
    Testing = "Testing.nk",
    Syntax = "Syntax.nk",
    O = "Std/Object.nk", P = "NV/Package.nk",
+   nvimNaktam : O.StoreRef = "nvimNaktam",
+   naktam : O.StoreRef = "nix:github:naktam-community/naktam-lang/62a72c7f1abedeb55e041e258e0ce55e32d80029#default^out",
    icons : O.StoreRef = "nix:nixpkgs#vimPlugins.nvim-web-devicons^out",
    theme : O.StoreRef = "nix:nixpkgs#vimPlugins.catppuccin-nvim^out",
    line : O.StoreRef = "nix:nixpkgs#vimPlugins.lualine-nvim^out",
@@ -163,7 +165,7 @@ main = {
     Editing.profile { mini, escape, cloak, color, pairs, surround, term, session, tmux, undo, markdown, comments },
     Interface.profile { icons, theme, line, buffers, alpha, notify, dressing, navic, barbecue, indent, keys, nui },
     Explore.profile { plenary, telescope, fzf, selectUi, harpoon, project, todo, gitsigns, diffview, lazygitPlugin, trouble, oil, icons },
-    Languages.profile { fidget, conform, lint, lspconfig, cmpLsp },
+    Languages.profile { nvimNaktam, fidget, conform, lint, lspconfig, cmpLsp },
     Completion.profile { cmp, cmpLsp, cmpBuffer, cmpPath, cmpCmd, cmpSnip, snip, friendly, kind, pairs },
     Testing.profile { nio, dap, dapUi, dapText, dapPython, test, testJava, testPython, testVitest, testPlenary, plenary, trees, debugpy },
     Syntax.profile { trees, objects, context, autotag, comments,
@@ -195,7 +197,7 @@ main = {
       ] },
    ];
 
-  base = [git, rg, fd, lazygit, diffutils, nodejs, python, debugpy, stylua, nixfmt, prettierd, luaLs, nixd];
+  base = [naktam, git, rg, fd, lazygit, diffutils, nodejs, python, debugpy, stylua, nixfmt, prettierd, luaLs, nixd];
   extra = [black, googleJava, rustfmt, clangd, ts, eslint, pyright, ruff, rust, cargo, rustc, clippy,
            jdt, shellcheck, statix, selene, flake, cpplint, hlint, checkstyle, golangci, eslintd, prettier];
 

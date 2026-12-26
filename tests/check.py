@@ -30,20 +30,21 @@ def dependencies(output):
     named = [p['Named'] for p in parts if 'Named' in p]
     for ref in named:
         assert graph['inputs'][ref['drv']['Input']]['Selected'] == ref
-    return {r['Input'] for r in refs} | {r['drv']['Input'] for r in named}
+    stores = {p['Store'] for p in parts if 'Store' in p}
+    return stores | {r['Input'] for r in refs} | {r['drv']['Input'] for r in named}
 
 
 base, full, init = map(dependencies, ('default', 'full', 'init'))
 assert base < full and {'clangd', 'pyright', 'rustc', 'jdt'} <= full - base
-assert {'luaLs', 'nixd', 'rg', 'fd', 'lazygit'} <= base
-assert {'dap', 'cmp', 'telescope', 'theme', 'alpha'} <= init
+assert {'naktam', 'luaLs', 'nixd', 'rg', 'fd', 'lazygit'} <= base
+assert {'nvimNaktam', 'dap', 'cmp', 'telescope', 'theme', 'alpha'} <= init
 assert len([k for k in init if k.startswith('parsers')]) == 24
 assert set(graph['inputs']) == init | full
 print(f'{len(graph["inputs"])} pinned inputs; shared init and distinct tool closures')
 
 for output in (['full', 'default'] if args.full else ['default']):
     nk('build', '.', '--output', output)
-    for case in ['dashboard', 'picker', 'oil', 'languages', 'debug', 'tests']:
+    for case in ['dashboard', 'picker', 'oil', 'languages', 'naktam', 'debug', 'tests']:
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / 'project'
             project.mkdir()
@@ -51,9 +52,16 @@ for output in (['full', 'default'] if args.full else ['default']):
             (project / 'sample.lua').write_text('local a={a=1}\n')
             env = dict(HOME=tmp, PATH='/no-host-tools', SHELL='/bin/sh', TERM='xterm-256color',
                        PROFILE=output, CASE=case, CHECK=str(ROOT / 'tests/check.lua'))
-            result = subprocess.run([ROOT / 'result/bin/nvim', '--headless', '--cmd',
-                                     'lua vim.schedule(function() dofile(vim.env.CHECK) end)'],
+            if case == 'naktam':
+                # Run the plugin's integration suite from the pinned runtime, not a checkout.
+                command = ['-c', 'lua local plugin = assert(vim.api.nvim_get_runtime_file("plugin/naktam.lua", false)[1]); '
+                                 'dofile(vim.fs.dirname(vim.fs.dirname(plugin)) .. "/tests/run.lua")']
+                success = 'Naktam LSP OK (native)'
+            else:
+                command = ['--cmd', 'lua vim.schedule(function() dofile(vim.env.CHECK) end)']
+                success = 'PASS'
+            result = subprocess.run([ROOT / 'result/bin/nvim', '--headless', *command],
                                     cwd=project, env=env, capture_output=True, text=True, timeout=30)
             log = result.stdout + result.stderr
-            assert result.returncode == 0 and 'PASS' in log and 'Error' not in log, (case, log)
+            assert result.returncode == 0 and success in log and 'Error' not in log, (case, log)
             print(output, case, 'ok', flush=True)
