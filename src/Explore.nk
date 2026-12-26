@@ -1,0 +1,94 @@
+!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
+
+Inputs : Type
+Inputs = { plenary : O.StoreRef, telescope : O.StoreRef, fzf : O.StoreRef,
+           selectUi : O.StoreRef, harpoon : O.StoreRef, project : O.StoreRef,
+           todo : O.StoreRef, gitsigns : O.StoreRef, diffview : O.StoreRef,
+           lazygitPlugin : O.StoreRef, trouble : O.StoreRef, oil : O.StoreRef,
+           icons : O.StoreRef }
+
+profile : Inputs -> E.Module
+profile = p => {
+  plugin : O.StoreRef -> Text -> G.Plugin = package => entry => { package, entry, requires = [p.plenary] };
+  telescope : G.Plugin = { package = p.telescope, entry = "telescope", requires = [p.plenary, p.fzf, p.selectUi, p.icons] };
+  harpoon = plugin p.harpoon "harpoon";
+  mark = key => desc => body => E.key E.Normal key desc (E.WithPlugin harpoon "local h = require('harpoon'); ${body}");
+  picker = key => name => desc => { cmd = "Telescope ${name}"; E.key E.Normal key desc (E.WithPlugin telescope "vim.cmd(${U.quote cmd})") };
+  oil = U.encode {
+    default_file_explorer = False, delete_to_trash = True, use_default_keymaps = True,
+    view_options = { show_hidden = True }, preview = { border = "rounded", win_options = { winblend = 0 } },
+    float = { padding = 2, max_width = 0, max_height = 0, border = "rounded", win_options = { winblend = 0 } },
+    keymaps = U.table [U.field "q" (U.string "actions.close"), U.field "<C-c>" (U.string "actions.close"),
+      U.field "<C-r>" (U.string "actions.refresh"), U.field "<C-\\>" (U.string "actions.select_vsplit"),
+      U.field "<C-enter>" (U.string "actions.select_split")],
+  };
+  E.module "Explore" [
+    G.deferred (plugin p.oil "oil") ["Oil"] [] "require('oil').setup(${U.render oil})",
+    G.setup (plugin p.gitsigns "gitsigns") (U.fields { current_line_blame = False }),
+    G.setup (plugin p.trouble "trouble") [],
+    G.deferred (plugin p.diffview "diffview") ["DiffviewOpen", "DiffviewClose", "DiffviewToggleFiles",
+      "DiffviewFocusFiles", "DiffviewRefresh", "DiffviewFileHistory"] [] "require('diffview').setup()",
+    G.deferred (plugin p.lazygitPlugin "lazygit") ["LazyGit"] [] "",
+    G.deferred (plugin p.todo "todo-comments") [] ["VimEnter"] "require('todo-comments').setup()",
+    G.deferred (plugin p.project "project") [] [] "require('project').setup()",
+    G.deferred harpoon [] [] "require('harpoon'):setup()",
+    mark "<leader>ha" "Add file to Harpoon" "h:list():add()",
+    mark "<C-e>" "Harpoon menu" "h.ui:toggle_quick_menu(h:list())",
+    mark "<C-j>" "Harpoon 1" "h:list():select(1)", mark "<C-k>" "Harpoon 2" "h:list():select(2)",
+    mark "<C-l>" "Harpoon 3" "h:list():select(3)", mark "<C-m>" "Harpoon 4" "h:list():select(4)",
+    G.deferredWith telescope { commands = ["Telescope"], events = [], companions = [],
+      needs = ["harpoon", "project", "lazygit", "todo-comments"] } """
+local t = require('telescope')
+t.setup({
+  defaults={mappings={i={['<esc>']=require('telescope.actions').close}}},
+  pickers={colorscheme={enable_preview=true}},
+  extensions={fzf={fuzzy=true,override_generic_sorter=true,override_file_sorter=true,case_mode='smart_case'},
+    ['ui-select']={specific_opts={codeactions=true}}},
+})
+for _, ext in ipairs({'fzf','ui-select','harpoon','projects','lazygit','todo-comments'}) do t.load_extension(ext) end""",
+    picker "<leader><space>" "find_files" "Find project files",
+    picker "<leader>/" "live_grep" "Grep (root dir)",
+    picker "<leader>:" "command_history" "Command History",
+    picker "<leader>b" "buffers" "+buffer",
+    picker "<leader>ff" "find_files" "Find project files",
+    picker "<leader>fr" "oldfiles" "Recent",
+    picker "<leader>fb" "buffers" "Buffers",
+    picker "<C-p>" "git_files" "Search git files",
+    picker "<leader>gc" "git_commits" "Commits",
+    picker "<leader>gs" "git_status" "Status",
+    picker "<leader>sa" "autocommands" "Auto Commands",
+    picker "<leader>sb" "current_buffer_fuzzy_find" "Buffer",
+    picker "<leader>sc" "command_history" "Command History",
+    picker "<leader>sC" "commands" "Commands",
+    picker "<leader>sD" "diagnostics" "Workspace diagnostics",
+    picker "<leader>sh" "help_tags" "Help pages",
+    picker "<leader>sH" "highlights" "Search Highlight Groups",
+    picker "<leader>sk" "keymaps" "Keymaps",
+    picker "<leader>sM" "man_pages" "Man pages",
+    picker "<leader>sm" "marks" "Jump to Mark",
+    picker "<leader>so" "vim_options" "Options",
+    picker "<leader>sR" "resume" "Resume",
+    picker "<leader>uC" "colorscheme" "Colorscheme preview",
+    picker "<leader>fp" "projects" "Projects",
+    picker "<leader>sd" "diagnostics bufnr=0" "Document Diagnostics",
+    picker "<leader>st" "todo-comments" "Todo (Telescope)",
+    E.key E.Normal "<leader>ghb" "Blame line" (E.Keys ":Gitsigns blame_line<CR>"),
+    E.key E.Normal "<leader>ghd" "Diff This" (E.Keys ":Gitsigns diffthis<CR>"),
+    E.key E.Normal "<leader>ghp" "Preview hunk" (E.Keys ":Gitsigns preview_hunk<CR>"),
+    E.key E.Normal "<leader>ghR" "Reset Buffer" (E.Keys ":Gitsigns reset_buffer<CR>"),
+    E.key E.Normal "<leader>ghr" "Reset Hunk" (E.Keys ":Gitsigns reset_hunk<CR>"),
+    E.key E.Visual "<leader>ghr" "Reset Hunk" (E.Keys ":Gitsigns reset_hunk<CR>"),
+    E.key E.Normal "<leader>ghs" "Stage Hunk" (E.Keys ":Gitsigns stage_hunk<CR>"),
+    E.key E.Visual "<leader>ghs" "Stage Hunk" (E.Keys ":Gitsigns stage_hunk<CR>"),
+    E.key E.Normal "<leader>ghS" "Stage Buffer" (E.Keys ":Gitsigns stage_buffer<CR>"),
+    E.key E.Normal "<leader>ghu" "Undo Stage Hunk" (E.Keys ":Gitsigns undo_stage_hunk<CR>"),
+    E.key E.Normal "<leader>gg" "LazyGit (root dir)" (E.Keys "<cmd>LazyGit<CR>"),
+    E.key E.Normal "<leader>xx" "Diagnostics (Trouble)" (E.Keys "<cmd>Trouble diagnostics toggle<cr>"),
+    E.key E.Normal "<leader>xX" "Buffer Diagnostics (Trouble)" (E.Keys "<cmd>Trouble diagnostics toggle filter.buf=0<cr>"),
+    E.key E.Normal "<leader>xt" "Todo (Trouble)" (E.Keys "<cmd>Trouble todo<cr>"),
+    E.key E.Normal "<leader>xQ" "Quickfix List (Trouble)" (E.Keys "<cmd>Trouble qflist toggle<cr>"),
+    E.key E.Normal "<leader>o" "Open parent directory" (E.Keys ":Oil --float<CR>"),
+  ]
+}
+
+{ profile }

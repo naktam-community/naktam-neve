@@ -1,0 +1,53 @@
+!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
+
+Inputs : Type
+Inputs = { nio : O.StoreRef, dap : O.StoreRef, dapUi : O.StoreRef,
+           dapText : O.StoreRef, dapPython : O.StoreRef, test : O.StoreRef,
+           testJava : O.StoreRef, testPython : O.StoreRef, testVitest : O.StoreRef,
+           testPlenary : O.StoreRef, plenary : O.StoreRef, trees : O.StoreRef,
+           debugpy : O.StoreRef }
+
+profile : Inputs -> E.Module
+profile = p => {
+  dap : G.Plugin = { package = p.dap, entry = "dap", requires = [p.nio, p.dapUi, p.dapText, p.dapPython] };
+  tests : G.Plugin = { package = p.test, entry = "neotest",
+    requires = [p.nio, p.plenary, p.trees, p.testJava, p.testPython, p.testVitest, p.testPlenary] };
+  debug = key => desc => body => E.key E.Normal "<leader>d${key}" desc (E.WithPlugin dap "local d = require('dap'); ${body}");
+  run = key => desc => body => E.key E.Normal "<leader>t${key}" desc (E.WithPlugin tests "local t = require('neotest'); ${body}");
+  E.module "Testing" [
+    G.deferred dap ["DapToggleBreakpoint", "DapContinue", "DapStepInto", "DapStepOut", "DapStepOver",
+                    "DapToggleRepl", "DapTerminate"] [] """
+local dap = require('dap')
+require('dap-python').setup(${U.render (U.bin p.debugpy "debugpy-adapter")})
+require('dapui').setup({floating={mappings={close={'<ESC>','q'}}}})
+require('nvim-dap-virtual-text').setup()
+for name, text in pairs({DapBreakpoint='●', DapBreakpointCondition='●', DapLogPoint='◆'}) do
+  vim.fn.sign_define(name, {text=text, texthl=name})
+end
+dap.configurations.java = {{type='java', request='attach', name='Debug (Attach) - Remote', hostName='127.0.0.1', port=5005}}""",
+    debug "B" "Conditional breakpoint" "d.set_breakpoint(vim.fn.input('Breakpoint condition: '))",
+    debug "a" "Run with args" "d.continue({before=function(c) c.args=vim.split(vim.fn.input('Args: '),' ',{trimempty=true}); return c end})",
+    debug "C" "Run to cursor" "d.run_to_cursor()", debug "g" "Go to line" "d.goto_()",
+    debug "j" "Down" "d.down()", debug "k" "Up" "d.up()", debug "l" "Run last" "d.run_last()",
+    debug "p" "Pause" "d.pause()", debug "s" "Session" "vim.print(d.session())",
+    debug "w" "Widgets" "require('dap.ui.widgets').hover()", debug "u" "DAP UI" "require('dapui').toggle()",
+    debug "e" "Eval" "require('dapui').eval()",
+    E.key E.Visual "<leader>de" "Eval" (E.WithPlugin dap "require('dapui').eval()"),
+    G.deferred tests ["Neotest"] [] """
+require('neotest').setup({adapters={require('neotest-java'), require('neotest-python'),
+  require('neotest-vitest'), (require('neotest-plenary'))}, output={enabled=true,open_on_run=true},summary={enabled=true}})""",
+    run "t" "Run file" "t.run.run(vim.fn.expand('%'))", run "T" "Run all" "t.run.run(vim.uv.cwd())",
+    run "r" "Run nearest" "t.run.run()", run "d" "Debug nearest" "activate('dap'); t.run.run({strategy='dap'})",
+    run "s" "Summary" "t.summary.toggle()", run "o" "Output" "t.output.open({enter=true,auto_close=true})",
+    run "O" "Output panel" "t.output_panel.toggle()", run "S" "Stop" "t.run.stop()",
+    E.key E.Normal "<leader>db" "Toggle Breakpoint" (E.Keys ":DapToggleBreakpoint<cr>"),
+    E.key E.Normal "<leader>dc" "Continue" (E.Keys ":DapContinue<cr>"),
+    E.key E.Normal "<leader>di" "Step into" (E.Keys ":DapStepInto<cr>"),
+    E.key E.Normal "<leader>do" "Step Out" (E.Keys ":DapStepOut<cr>"),
+    E.key E.Normal "<leader>dO" "Step Over" (E.Keys ":DapStepOver<cr>"),
+    E.key E.Normal "<leader>dr" "Toggle REPL" (E.Keys ":DapToggleRepl<cr>"),
+    E.key E.Normal "<leader>dt" "Terminate" (E.Keys ":DapTerminate<cr>"),
+  ]
+}
+
+{ profile }

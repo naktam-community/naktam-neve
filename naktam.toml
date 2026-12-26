@@ -1,0 +1,10 @@
+[package]
+name = "Neve"
+source = "src"
+public = []
+
+[dependencies]
+NV = { path = "../naktam-neovim" }
+
+[targets]
+default = "Main.nk"

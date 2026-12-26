@@ -1,0 +1,86 @@
+!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
+
+Inputs : Type
+Inputs = { fidget : O.StoreRef, conform : O.StoreRef, lint : O.StoreRef,
+           lspconfig : O.StoreRef, cmpLsp : O.StoreRef }
+
+profile : Inputs -> E.Module
+profile = p => {
+  hints = { inlayHints = {
+    includeInlayEnumMemberValueHints = True, includeInlayFunctionLikeReturnTypeHints = True,
+    includeInlayFunctionParameterTypeHints = True, includeInlayParameterNameHints = "all",
+    includeInlayParameterNameHintsWhenArgumentMatchesName = True, includeInlayPropertyDeclarationTypeHints = True,
+    includeInlayVariableTypeHints = True, includeInlayVariableTypeHintsWhenTypeMatchesName = True,
+  } };
+  servers = U.encode { clangd = "clangd", lua_ls = "lua-language-server", nixd = "nixd",
+    ts_ls = "typescript-language-server", eslint = "vscode-eslint-language-server", pyright = "pyright-langserver",
+    ruff = "ruff", rust_analyzer = "rust-analyzer", jdtls = "jdtls" };
+  settings = U.encode {
+    lua_ls = { Lua = { completion = { callSnippet = "Replace" }, diagnostics = { globals = ["vim"] },
+                       telemetry = { enable = False }, hint = { enable = True } } },
+    ts_ls = { javascript = hints, typescript = hints },
+    rust_analyzer = U.table [U.field "rust-analyzer" (U.encode { checkOnSave = True,
+      check = { command = "clippy" }, procMacro = { enable = True } })],
+    jdtls = { java = { signatureHelp = { enabled = True }, completion = { enabled = True } } },
+  };
+  linters = U.encode { c = ["cpplint"], cpp = ["cpplint"], go = ["golangcilint"], nix = ["statix"],
+    lua = ["selene"], python = ["flake8"], javascript = ["eslint_d"], javascriptreact = ["eslint_d"],
+    typescript = ["eslint_d"], typescriptreact = ["eslint_d"], json = ["json_tool"], java = ["checkstyle"],
+    haskell = ["hlint"], bash = ["shellcheck"], sh = ["shellcheck"] };
+  web = ["html", "css", "javascript", "javascriptreact", "typescript", "typescriptreact", "markdown"];
+  formatters = U.encode { java = ["google-java-format"], python = ["black"], lua = ["stylua"],
+                          nix = ["nixfmt"], rust = ["rustfmt"] };
+  bind = key => method => desc => E.lspKey E.Normal key desc (E.Lsp method);
+  E.module "Languages" [
+    G.setup { package = p.fidget, entry = "fidget", requires = [] } [],
+    G.configure { package = p.lspconfig, entry = "lspconfig", requires = [p.cmpLsp] } """
+local settings = ${U.render settings}
+local caps = require('cmp_nvim_lsp').default_capabilities()
+caps.offsetEncoding = {'utf-16'}
+vim.lsp.config('*', {capabilities=caps})
+for server, executable in pairs(${U.render servers}) do
+  if settings[server] then vim.lsp.config(server, {settings=settings[server]}) end
+  if vim.fn.executable(executable) == 1 then vim.lsp.enable(server) end
+end
+vim.diagnostic.config({float={border='rounded'}, virtual_text={prefix=''}, signs=true, underline=true, update_in_insert=true})""",
+    bind "gd" "definition" "Goto definition", bind "gr" "references" "References",
+    bind "gD" "declaration" "Declaration", bind "gI" "implementation" "Implementation",
+    bind "gT" "type_definition" "Type definition", bind "K" "hover" "Hover",
+    bind "<leader>cw" "workspace_symbol" "Workspace symbol", bind "<leader>cr" "rename" "Rename",
+    bind "<leader>ca" "code_action" "Code action", bind "<C-k>" "signature_help" "Signature help",
+    E.key E.Normal "<leader>cd" "Line diagnostics" (E.Command "lua vim.diagnostic.open_float()"),
+    E.key E.Normal "[d" "Next diagnostic" (E.Command "lua vim.diagnostic.jump({count=1,float=true})"),
+    E.key E.Normal "]d" "Previous diagnostic" (E.Command "lua vim.diagnostic.jump({count=-1,float=true})"),
+    G.configure { package = p.conform, entry = "conform", requires = [] } """
+local ft = ${U.render formatters}
+for _, lang in ipairs(${U.render (U.encode web)}) do ft[lang]={'prettierd','prettier',stop_after_first=true} end
+require('conform').setup({notify_on_error=true, formatters_by_ft=ft, format_on_save=function(buf)
+  if not (vim.g.disable_autoformat or vim.b[buf].disable_autoformat) then
+    return {timeout_ms=500,lsp_format='fallback'}
+  end
+end})
+vim.api.nvim_create_autocmd('BufReadPost', {callback=function(ev)
+  if vim.fs.basename(vim.fn.getcwd()) == 'nixpkgs' then vim.b[ev.buf].disable_autoformat = true end
+end})
+vim.api.nvim_create_user_command('FormatToggle',function(opts)
+  local scope = opts.bang and vim.b or vim.g
+  scope.disable_autoformat = not scope.disable_autoformat
+  vim.notify('Format on save: ' .. (scope.disable_autoformat and 'off' or 'on'))
+end, {bang=true})""",
+    G.configure { package = p.lint, entry = "lint", requires = [] } """
+local lint = require('lint')
+lint.linters_by_ft = ${U.render linters}
+vim.api.nvim_create_autocmd({'BufReadPost','BufWritePost','InsertLeave'}, {callback=function()
+  for _, name in ipairs(lint.linters_by_ft[vim.bo.filetype] or {}) do
+    local cmd = ({golangcilint='golangci-lint', json_tool='python3'})[name] or name
+    if vim.fn.executable(cmd) == 1 then lint.try_lint(name) end
+  end
+end})""",
+    E.key E.Normal "<leader>uf" "Toggle Format Globally" (E.Keys ":FormatToggle<CR>"),
+    E.key E.Normal "<leader>uF" "Toggle Format Locally" (E.Keys ":FormatToggle!<CR>"),
+    E.key E.Normal "<leader>cf" "Format Buffer" (E.Keys "<cmd>lua require('conform').format()<cr>"),
+    E.key E.Visual "<leader>cF" "Format Lines" (E.Keys "<cmd>lua require('conform').format()<cr>"),
+  ]
+}
+
+{ profile }

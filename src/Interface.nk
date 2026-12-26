@@ -1,0 +1,110 @@
+!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
+
+Inputs : Type
+Inputs = { icons : O.StoreRef, theme : O.StoreRef, line : O.StoreRef,
+           buffers : O.StoreRef, alpha : O.StoreRef, notify : O.StoreRef,
+           dressing : O.StoreRef, navic : O.StoreRef, barbecue : O.StoreRef,
+           indent : O.StoreRef, keys : O.StoreRef, nui : O.StoreRef }
+
+profile : Inputs -> E.Module
+profile = p => {
+  logo = [
+    "   ███▄    █ ▓█████ ██▒   █▓▓█████   ",
+    "   ██ ▀█   █ ▓█   ▀▓██░   █▒▓█   ▀   ",
+    "  ▓██  ▀█ ██▒▒███   ▓██  █▒░▒███     ",
+    "  ▓██▒  ▐▌██▒▒▓█  ▄  ▒██ █░░▒▓█  ▄   ",
+    "  ▒██░   ▓██░░▒████▒  ▒▀█░  ░▒████▒  ",
+    "  ░ ▒░   ▒ ▒ ░░ ▒░ ░  ░ ▐░  ░░ ▒░ ░  ",
+    "  ░ ░░   ░ ▒░ ░ ░  ░  ░ ░░   ░ ░  ░  ",
+    "     ░   ░ ░    ░       ░░     ░     ",
+    "           ░    ░  ░     ░     ░  ░  ",
+    "                        ░            ",
+    "                                     ",
+    "      git@github.com:redyf/neve      ",
+  ];
+  button : Text -> Text -> Text -> U.Value = key => label => command => U.encode { key, label, command };
+  buttons = [
+    button "f" "  Find File" "Telescope find_files", button "n" "  New File" "ene | startinsert",
+    button "r" "󰈚  Recent Files" "Telescope oldfiles", button "g" "󰈭  Find Word" "Telescope live_grep",
+    button "s" "  Restore Session" "lua require('persistence').load()", button "q" "  Quit" "qa",
+  ];
+  use : O.StoreRef -> Text -> G.Plugin = package => entry => { package, entry, requires = [p.icons] };
+  notify = use p.notify "notify";
+  E.module "Interface" [
+    G.setup { package = p.icons, entry = "nvim-web-devicons", requires = [] } [],
+    G.setup (use p.theme "catppuccin") (U.fields {
+      background = { light = "macchiato", dark = "mocha" }, flavour = "mocha",
+      transparent_background = True, term_colors = True, integrations = {
+        cmp = True, notify = True, harpoon = True, gitsigns = True, which_key = True,
+        treesitter = True, treesitter_context = True, telescope = { enabled = True },
+        indent_blankline = { enabled = True }, mini = { enabled = True },
+        native_lsp = { enabled = True, inlay_hints = { background = True }, underlines = {
+          errors = ["underline"], hints = ["underline"], information = ["underline"], warnings = ["underline"] } },
+      },
+    }),
+    G.colorscheme p.theme "catppuccin-mocha",
+    G.configure (use p.alpha "alpha") """
+local dashboard = require('alpha.themes.dashboard')
+local layout = {{type='padding', val=4}, {type='text', val=${U.render (U.encode logo)},
+  opts={hl='AlphaHeader', position='center'}}, {type='padding', val=1}}
+for _, b in ipairs(${U.render (U.array buttons)}) do
+  local item = dashboard.button(b.key, b.label, '<cmd>' .. b.command .. '<cr>')
+  item.opts.width, item.opts.hl_shortcut = 38, 'Keyword'
+  table.insert(layout, {type='padding', val=1})
+  table.insert(layout, item)
+end
+require('alpha').setup({layout=layout, opts={margin=5}})
+if vim.g.neovide then
+  vim.g.neovide_fullscreen, vim.g.neovide_hide_mouse_when_typing = false, false
+  vim.g.neovide_refresh_rate, vim.g.neovide_cursor_vfx_mode = 165, 'ripple'
+  vim.g.neovide_cursor_animate_command_line, vim.g.neovide_cursor_animate_in_insert_mode = true, true
+  vim.g.neovide_cursor_vfx_particle_lifetime, vim.g.neovide_cursor_vfx_particle_density = 5, 14
+  vim.g.neovide_cursor_vfx_particle_speed, vim.g.neovide_opacity = 12, 0.8
+  vim.o.guifont = 'JetBrainsMono Nerd Font:h14:Medium:i'
+end""",
+    G.setup (use p.buffers "bufferline") (U.fields { options = { separator_style = "thick" } }),
+    G.setup (use p.line "lualine") (U.fields {
+      options = { globalstatus = True, theme = "auto", component_separators = { left = "|", right = "|" },
+                  section_separators = { left = "█", right = "█" } },
+      sections = { lualine_a = ["mode"], lualine_b = ["branch", "diff", "diagnostics"], lualine_c = ["filename"],
+                   lualine_x = ["filetype"], lualine_y = ["progress"], lualine_z = [" %{%strftime('%R')%}"] },
+    }),
+    G.setup { package = p.barbecue, entry = "barbecue", requires = [p.navic, p.icons] } (U.fields { theme = "auto" }),
+    G.setup { package = p.dressing, entry = "dressing", requires = [p.nui] } (U.fields {
+      input = { border = "rounded", relative = "cursor", prefer_width = 40, title_pos = "left" },
+      select = { backend = ["telescope", "builtin", "nui"], builtin = { border = "rounded" } },
+    }),
+    G.configure notify """
+local notify = require('notify')
+notify.setup({top_down=true, background_colour='#000000', fps=60, timeout=500})
+if #vim.api.nvim_list_uis() > 0 then
+  vim.notify = function(message, level, options)
+    if message ~= 'No information available' then return notify(message, level, options) end
+  end
+end""",
+    E.key E.Normal "<leader>un" "Dismiss notifications" (E.WithPlugin notify "require('notify').dismiss({silent=true,pending=true})"),
+    G.deferred (use p.indent "ibl") [] ["VimEnter"] """
+require('ibl').setup({indent={char='│'}, scope={enabled=true,show_start=true},
+  exclude={buftypes={'terminal','nofile'}, filetypes={'help','alpha','dashboard','trouble','notify','nvterm'}}})""",
+    G.configure (use p.keys "which-key") """
+local wk = require('which-key')
+wk.setup({icons={breadcrumb='»', group='+', separator=''}})
+for prefix, name in pairs({h='harpoon',c='code',d='debug',f='find/file',g='git',gh='hunks',q='quit/session',
+  s='search',['<Tab>']='tab',t='test',u='ui',w='windows',x='diagnostics/quickfix'}) do
+  wk.add({{'<leader>' .. prefix, group=name}})
+end""",
+    E.key E.Normal "<leader>bd" "Delete buffer" (E.Keys "<cmd>bdelete<cr>"),
+    E.key E.Normal "<leader>bb" "Switch to Other Buffer" (E.Keys "<cmd>e #<cr>"),
+    E.key E.Normal "<leader>br" "Delete buffers to the right" (E.Keys "<cmd>BufferLineCloseRight<cr>"),
+    E.key E.Normal "<leader>bl" "Delete buffers to the left" (E.Keys "<cmd>BufferLineCloseLeft<cr>"),
+    E.key E.Normal "<leader>bo" "Delete other buffers" (E.Keys "<cmd>BufferLineCloseOthers<cr>"),
+    E.key E.Normal "<leader>bp" "Toggle pin" (E.Keys "<cmd>BufferLineTogglePin<cr>"),
+    E.key E.Normal "<leader>bP" "Delete non-pinned buffers" (E.Keys "<Cmd>BufferLineGroupClose ungrouped<CR>"),
+    E.key E.Normal "<Tab>" "Cycle to next buffer" (E.Keys "<cmd>BufferLineCycleNext<cr>"),
+    E.key E.Normal "<S-Tab>" "Cycle to previous buffer" (E.Keys "<cmd>BufferLineCyclePrev<cr>"),
+    E.key E.Normal "<S-l>" "Cycle to next buffer" (E.Keys "<cmd>BufferLineCycleNext<cr>"),
+    E.key E.Normal "<S-h>" "Cycle to previous buffer" (E.Keys "<cmd>BufferLineCyclePrev<cr>"),
+  ]
+}
+
+{ profile }

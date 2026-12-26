@@ -1,0 +1,14 @@
+version = 2
+
+[dependencies]
+NV = "NV"
+
+[packages.NV]
+digest = "42b298aac5f0c223ff07bbd684d6e841735a38c21a9791b4ed3e2006be47faa0"
+public = [
+    "Editor.nk",
+    "Lua.nk",
+    "Plugins.nk",
+    "Package.nk",
+    "Lsp.nk",
+]

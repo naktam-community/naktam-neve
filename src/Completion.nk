@@ -1,0 +1,52 @@
+!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
+
+Inputs : Type
+Inputs = { cmp : O.StoreRef, cmpLsp : O.StoreRef, cmpBuffer : O.StoreRef,
+           cmpPath : O.StoreRef, cmpCmd : O.StoreRef, cmpSnip : O.StoreRef,
+           snip : O.StoreRef, friendly : O.StoreRef, kind : O.StoreRef,
+           pairs : O.StoreRef }
+
+profile : Inputs -> E.Module
+profile = p => {
+  source = name => length => U.encode { name, keyword_length = length };
+  settings = U.encode {
+    experimental = { ghost_text = True },
+    sources = [source "nvim_lsp" 1, source "buffer" 5, source "path" 3, source "luasnip" 3],
+    performance = { debounce = 60, fetching_timeout = 200, max_view_entries = 30 },
+    formatting = { fields = ["kind", "abbr", "menu"], expandable_indicator = True },
+    window = { completion = { border = "rounded", winhighlight = "Normal:Normal,FloatBorder:FloatBorder,CursorLine:Visual,Search:None" },
+               documentation = { border = "rounded" } },
+  };
+  E.module "Completion" [
+    G.deferredWith { package = p.cmp, entry = "cmp", requires = [p.cmpLsp, p.friendly, p.snip, p.kind, p.pairs] }
+      { commands = [], events = ["InsertEnter", "CmdlineEnter"], needs = [],
+        companions = [p.cmpBuffer, p.cmpPath, p.cmpSnip, p.cmpCmd] } """
+local cmp, snip = require('cmp'), require('luasnip')
+require('luasnip.loaders.from_vscode').lazy_load()
+local config = ${U.render settings}
+config.snippet = {expand=function(args) snip.lsp_expand(args.body) end}
+config.formatting.format = require('lspkind').cmp_format({mode='symbol_text'})
+local m = cmp.mapping
+config.mapping = {
+  ['<C-j>']=m.select_next_item(), ['<C-k>']=m.select_prev_item(), ['<C-e>']=m.abort(),
+  ['<C-f>']=m.scroll_docs(4), ['<C-b>']=m.scroll_docs(-4), ['<C-Space>']=m.complete(),
+  ['<CR>']=m.confirm({select=false}), ['<S-CR>']=m.confirm({behavior=cmp.ConfirmBehavior.Replace, select=false}),
+  ['<Tab>']=m(function(fallback)
+    if cmp.visible() then cmp.select_next_item()
+    elseif snip.expand_or_jumpable() then snip.expand_or_jump() else fallback() end
+  end, {'i','s'}),
+  ['<S-Tab>']=m(function(fallback)
+    if cmp.visible() then cmp.select_prev_item()
+    elseif snip.locally_jumpable(-1) then snip.jump(-1) else fallback() end
+  end, {'i','s'}),
+}
+cmp.setup(config)
+cmp.setup.cmdline({'/', '?'}, {mapping=m.preset.cmdline(),sources={{name='buffer'}}})
+cmp.setup.cmdline(':', {mapping=m.preset.cmdline(),sources=cmp.config.sources({{name='path'}},{{name='cmdline'}})})
+cmp.event:on('confirm_done', require('nvim-autopairs.completion.cmp').on_confirm_done())
+-- New cmp autocmds did not see the event which activated this group.
+if trigger then require('cmp.utils.autocmd').emit(trigger.event, trigger) end""",
+  ]
+}
+
+{ profile }
