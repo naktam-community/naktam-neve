@@ -1,15 +1,11 @@
-!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
+!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk",
+   plugins = "input:plugins" }
 
-Inputs : Type
-Inputs = { mini : O.StoreRef, escape : O.StoreRef, cloak : O.StoreRef,
-           color : O.StoreRef, pairs : O.StoreRef, surround : O.StoreRef,
-           term : O.StoreRef, session : O.StoreRef, tmux : O.StoreRef,
-           undo : O.StoreRef, markdown : O.StoreRef, comments : O.StoreRef }
-
-profile : Inputs -> E.Module
-profile = p => {
+profile : E.Module
+profile = {
+  mini = plugins["mini-nvim"];
   use : O.StoreRef -> Text -> G.Plugin = package => entry => { package, entry, requires = [] };
-  term = use p.term "nvterm";
+  term = use plugins.nvterm "nvterm";
   toggle = mode => key => kind => E.key mode key "Toggle ${kind} terminal"
     (E.WithPlugin term "require('nvterm.terminal').toggle(${U.quote kind})");
   E.module "Editing" [
@@ -67,22 +63,22 @@ profile = p => {
     E.key E.Normal "<leader>wj" "Navigate down" (E.Command "TmuxNavigateDown"),
     E.key E.Normal "<leader>wk" "Navigate up" (E.Command "TmuxNavigateUp"),
     E.key E.Normal "<leader>wl" "Navigate right" (E.Command "TmuxNavigateRight"),
-    G.runtime "commands" [p.tmux, p.undo, p.markdown],
+    G.runtime "commands" [plugins["vim-tmux-navigator"], plugins.undotree, plugins["markdown-preview-nvim"]],
     E.global "mkdp_browser" (U.string "firefox"), E.global "mkdp_theme" (U.string "dark"),
-    G.setup (use p.session "persistence") [],
-    G.setup (use p.pairs "nvim-autopairs") [],
-    G.setup (use p.surround "nvim-surround") [],
-    G.setup (use p.mini "mini.cursorword") (U.fields { delay = 100 }),
-    G.configure { package = p.mini, entry = "mini.comment", requires = [p.comments] } """
+    G.setup (use plugins["persistence-nvim"] "persistence") [],
+    G.setup (use plugins["nvim-autopairs"] "nvim-autopairs") [],
+    G.setup (use plugins["nvim-surround"] "nvim-surround") [],
+    G.setup (use mini "mini.cursorword") (U.fields { delay = 100 }),
+    G.configure { package = mini, entry = "mini.comment", requires = [plugins["nvim-ts-context-commentstring"]] } """
 require('mini.comment').setup({options = {custom_commentstring = function()
   return require('ts_context_commentstring').calculate_commentstring() or vim.bo.commentstring
 end}})""",
-    G.setup (use p.escape "better_escape") (U.fields { timeout = 200, default_mappings = False,
+    G.setup (use plugins["better-escape-nvim"] "better_escape") (U.fields { timeout = 200, default_mappings = False,
       mappings = { i = { j = { k = "<Esc>", j = "<Esc>" } }, c = { j = { k = "<Esc>", j = "<Esc>" } },
                    v = { j = { k = "<Esc>" } }, s = { j = { k = "<Esc>" } } } }),
-    G.setup (use p.cloak "cloak") (U.fields { cloak_character = "*", highlight_group = "Comment",
+    G.setup (use plugins["cloak-nvim"] "cloak") (U.fields { cloak_character = "*", highlight_group = "Comment",
       patterns = [{ file_pattern = [".env*", "wrangler.toml", ".dev.vars"], cloak_pattern = "=.+" }] }),
-    G.deferred (use p.color "colorizer") [] ["VimEnter"] "require('colorizer').setup()",
+    G.deferred (use plugins["nvim-colorizer-lua"] "colorizer") [] ["VimEnter"] "require('colorizer').setup()",
     G.configure term """
 require('nvterm').setup({terminals = {shell = vim.o.shell, type_opts = {
   float = {relative = 'editor', row = 0.3, col = 0.25, width = 0.5, height = 0.4, border = 'single'},

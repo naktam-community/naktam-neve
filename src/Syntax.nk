@@ -1,21 +1,52 @@
-!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
+!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk",
+   plugins = "input:plugins",
+   parsers = "input:parsers",
+   queries = "input:queries" }
 
-Inputs : Type
-Inputs = { trees : O.StoreRef, objects : O.StoreRef, context : O.StoreRef,
-           autotag : O.StoreRef, comments : O.StoreRef, grammars : List O.StoreRef }
-
-profile : Inputs -> E.Module
-profile = p => {
+profile : E.Module
+profile = {
+  grammars = [
+    parsers.bash, queries.bash,
+    parsers.c, queries.c,
+    parsers.html, queries.html,
+    parsers.css, queries.css,
+    parsers.javascript, queries.javascript,
+    parsers.jsdoc, queries.jsdoc,
+    parsers.json, queries.json,
+    parsers.lua, queries.lua,
+    parsers.luadoc, queries.luadoc,
+    parsers.luap, queries.luap,
+    parsers.nix, queries.nix,
+    parsers.rust, queries.rust,
+    parsers.java, queries.java,
+    parsers.markdown, queries.markdown,
+    parsers.markdown_inline, queries.markdown_inline,
+    parsers.python, queries.python,
+    parsers.query, queries.query,
+    parsers.regex, queries.regex,
+    parsers.tsx, queries.tsx,
+    parsers.typescript, queries.typescript,
+    parsers.vim, queries.vim,
+    parsers.vimdoc, queries.vimdoc,
+    parsers.toml, queries.toml,
+    parsers.yaml, queries.yaml,
+  ];
   select = U.encode { aa = "@parameter.outer", ia = "@parameter.inner", af = "@function.outer",
     ifn = "@function.inner", ac = "@class.outer", ic = "@class.inner", ii = "@conditional.inner",
     ai = "@conditional.outer", il = "@loop.inner", al = "@loop.outer", at = "@comment.outer" };
   E.module "Syntax" [
-    G.runtime "parsers and queries" p.grammars,
-    G.setup { package = p.comments, entry = "ts_context_commentstring", requires = [] } [],
-    G.setup { package = p.autotag, entry = "nvim-ts-autotag", requires = [] } [],
-    G.deferred { package = p.context, entry = "treesitter-context", requires = [] } [] ["BufReadPost"]
-      "require('treesitter-context').setup()",
-    G.configure { package = p.trees, entry = "nvim-treesitter", requires = [p.objects] } """
+    G.runtime "parsers and queries" grammars,
+    G.setup {
+      package = plugins["nvim-ts-context-commentstring"], entry = "ts_context_commentstring", requires = [],
+    } [],
+    G.setup { package = plugins["nvim-ts-autotag"], entry = "nvim-ts-autotag", requires = [] } [],
+    G.deferred {
+      package = plugins["nvim-treesitter-context"], entry = "treesitter-context", requires = [],
+    } [] ["BufReadPost"] "require('treesitter-context').setup()",
+    G.configure {
+      package = plugins["nvim-treesitter"], entry = "nvim-treesitter",
+      requires = [plugins["nvim-treesitter-textobjects"]],
+    } """
 vim.api.nvim_create_autocmd('FileType', {callback=function(ev)
   local lang = vim.treesitter.language.get_lang(ev.match) or ev.match
   if not pcall(vim.treesitter.start, ev.buf, lang) then return end

@@ -1,24 +1,31 @@
-!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
+!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk",
+   tools = "input:tools",
+   plugins = "input:plugins" }
 
-Inputs : Type
-Inputs = { nio : O.StoreRef, dap : O.StoreRef, dapUi : O.StoreRef,
-           dapText : O.StoreRef, dapPython : O.StoreRef, test : O.StoreRef,
-           testJava : O.StoreRef, testPython : O.StoreRef, testVitest : O.StoreRef,
-           testPlenary : O.StoreRef, plenary : O.StoreRef, trees : O.StoreRef,
-           debugpy : O.StoreRef }
-
-profile : Inputs -> E.Module
-profile = p => {
-  dap : G.Plugin = { package = p.dap, entry = "dap", requires = [p.nio, p.dapUi, p.dapText, p.dapPython] };
-  tests : G.Plugin = { package = p.test, entry = "neotest",
-    requires = [p.nio, p.plenary, p.trees, p.testJava, p.testPython, p.testVitest, p.testPlenary] };
+profile : E.Module
+profile = {
+  nio = plugins["nvim-nio"];
+  dap : G.Plugin = {
+    package = plugins["nvim-dap"], entry = "dap",
+    requires = [
+      nio, plugins["nvim-dap-ui"], plugins["nvim-dap-virtual-text"], plugins["nvim-dap-python"],
+    ],
+  };
+  tests : G.Plugin = {
+    package = plugins.neotest, entry = "neotest",
+    requires = [
+      nio, plugins["plenary-nvim"], plugins["nvim-treesitter"],
+      plugins["neotest-java"], plugins["neotest-python"],
+      plugins["neotest-vitest"], plugins["neotest-plenary"],
+    ],
+  };
   debug = key => desc => body => E.key E.Normal "<leader>d${key}" desc (E.WithPlugin dap "local d = require('dap'); ${body}");
   run = key => desc => body => E.key E.Normal "<leader>t${key}" desc (E.WithPlugin tests "local t = require('neotest'); ${body}");
   E.module "Testing" [
     G.deferred dap ["DapToggleBreakpoint", "DapContinue", "DapStepInto", "DapStepOut", "DapStepOver",
                     "DapToggleRepl", "DapTerminate"] [] """
 local dap = require('dap')
-require('dap-python').setup(${U.render (U.bin p.debugpy "debugpy-adapter")})
+require('dap-python').setup(${U.render (U.bin tools.python3Packages.debugpy "debugpy-adapter")})
 require('dapui').setup({floating={mappings={close={'<ESC>','q'}}}})
 require('nvim-dap-virtual-text').setup()
 for name, text in pairs({DapBreakpoint='●', DapBreakpointCondition='●', DapLogPoint='◆'}) do

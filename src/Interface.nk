@@ -1,13 +1,10 @@
-!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
+!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk",
+   plugins = "input:plugins" }
 
-Inputs : Type
-Inputs = { icons : O.StoreRef, theme : O.StoreRef, line : O.StoreRef,
-           buffers : O.StoreRef, alpha : O.StoreRef, notify : O.StoreRef,
-           dressing : O.StoreRef, navic : O.StoreRef, barbecue : O.StoreRef,
-           indent : O.StoreRef, keys : O.StoreRef, nui : O.StoreRef }
-
-profile : Inputs -> E.Module
-profile = p => {
+profile : E.Module
+profile = {
+  icons = plugins["nvim-web-devicons"];
+  theme = plugins["catppuccin-nvim"];
   logo = [
     "   ███▄    █ ▓█████ ██▒   █▓▓█████   ",
     "   ██ ▀█   █ ▓█   ▀▓██░   █▒▓█   ▀   ",
@@ -28,11 +25,11 @@ profile = p => {
     button "r" "󰈚  Recent Files" "Telescope oldfiles", button "g" "󰈭  Find Word" "Telescope live_grep",
     button "s" "  Restore Session" "lua require('persistence').load()", button "q" "  Quit" "qa",
   ];
-  use : O.StoreRef -> Text -> G.Plugin = package => entry => { package, entry, requires = [p.icons] };
-  notify = use p.notify "notify";
+  use : O.StoreRef -> Text -> G.Plugin = package => entry => { package, entry, requires = [icons] };
+  notify = use plugins["nvim-notify"] "notify";
   E.module "Interface" [
-    G.setup { package = p.icons, entry = "nvim-web-devicons", requires = [] } [],
-    G.setup (use p.theme "catppuccin") (U.fields {
+    G.setup { package = icons, entry = "nvim-web-devicons", requires = [] } [],
+    G.setup (use theme "catppuccin") (U.fields {
       background = { light = "macchiato", dark = "mocha" }, flavour = "mocha",
       transparent_background = True, term_colors = True, integrations = {
         cmp = True, notify = True, harpoon = True, gitsigns = True, which_key = True,
@@ -42,8 +39,8 @@ profile = p => {
           errors = ["underline"], hints = ["underline"], information = ["underline"], warnings = ["underline"] } },
       },
     }),
-    G.colorscheme p.theme "catppuccin-mocha",
-    G.configure (use p.alpha "alpha") """
+    G.colorscheme theme "catppuccin-mocha",
+    G.configure (use plugins["alpha-nvim"] "alpha") """
 local dashboard = require('alpha.themes.dashboard')
 local layout = {{type='padding', val=4}, {type='text', val=${U.render (U.encode logo)},
   opts={hl='AlphaHeader', position='center'}}, {type='padding', val=1}}
@@ -62,15 +59,19 @@ if vim.g.neovide then
   vim.g.neovide_cursor_vfx_particle_speed, vim.g.neovide_opacity = 12, 0.8
   vim.o.guifont = 'JetBrainsMono Nerd Font:h14:Medium:i'
 end""",
-    G.setup (use p.buffers "bufferline") (U.fields { options = { separator_style = "thick" } }),
-    G.setup (use p.line "lualine") (U.fields {
+    G.setup (use plugins["bufferline-nvim"] "bufferline") (U.fields { options = { separator_style = "thick" } }),
+    G.setup (use plugins["lualine-nvim"] "lualine") (U.fields {
       options = { globalstatus = True, theme = "auto", component_separators = { left = "|", right = "|" },
                   section_separators = { left = "█", right = "█" } },
       sections = { lualine_a = ["mode"], lualine_b = ["branch", "diff", "diagnostics"], lualine_c = ["filename"],
                    lualine_x = ["filetype"], lualine_y = ["progress"], lualine_z = [" %{%strftime('%R')%}"] },
     }),
-    G.setup { package = p.barbecue, entry = "barbecue", requires = [p.navic, p.icons] } (U.fields { theme = "auto" }),
-    G.setup { package = p.dressing, entry = "dressing", requires = [p.nui] } (U.fields {
+    G.setup {
+      package = plugins["barbecue-nvim"], entry = "barbecue", requires = [plugins["nvim-navic"], icons],
+    } (U.fields { theme = "auto" }),
+    G.setup {
+      package = plugins["dressing-nvim"], entry = "dressing", requires = [plugins["nui-nvim"]],
+    } (U.fields {
       input = { border = "rounded", relative = "cursor", prefer_width = 40, title_pos = "left" },
       select = { backend = ["telescope", "builtin", "nui"], builtin = { border = "rounded" } },
     }),
@@ -83,10 +84,10 @@ if #vim.api.nvim_list_uis() > 0 then
   end
 end""",
     E.key E.Normal "<leader>un" "Dismiss notifications" (E.WithPlugin notify "require('notify').dismiss({silent=true,pending=true})"),
-    G.deferred (use p.indent "ibl") [] ["VimEnter"] """
+    G.deferred (use plugins["indent-blankline-nvim"] "ibl") [] ["VimEnter"] """
 require('ibl').setup({indent={char='│'}, scope={enabled=true,show_start=true},
   exclude={buftypes={'terminal','nofile'}, filetypes={'help','alpha','dashboard','trouble','notify','nvterm'}}})""",
-    G.configure (use p.keys "which-key") """
+    G.configure (use plugins["which-key-nvim"] "which-key") """
 local wk = require('which-key')
 wk.setup({icons={breadcrumb='»', group='+', separator=''}})
 for prefix, name in pairs({h='harpoon',c='code',d='debug',f='find/file',g='git',gh='hunks',q='quit/session',

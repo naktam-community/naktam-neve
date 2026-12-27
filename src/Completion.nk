@@ -1,13 +1,15 @@
-!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
+!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk",
+   plugins = "input:plugins" }
 
-Inputs : Type
-Inputs = { cmp : O.StoreRef, cmpLsp : O.StoreRef, cmpBuffer : O.StoreRef,
-           cmpPath : O.StoreRef, cmpCmd : O.StoreRef, cmpSnip : O.StoreRef,
-           snip : O.StoreRef, friendly : O.StoreRef, kind : O.StoreRef,
-           pairs : O.StoreRef }
-
-profile : Inputs -> E.Module
-profile = p => {
+profile : E.Module
+profile = {
+  cmp : G.Plugin = {
+    package = plugins["nvim-cmp"], entry = "cmp",
+    requires = [
+      plugins["cmp-nvim-lsp"], plugins["friendly-snippets"], plugins.luasnip,
+      plugins["lspkind-nvim"], plugins["nvim-autopairs"],
+    ],
+  };
   source = name => length => U.encode { name, keyword_length = length };
   settings = U.encode {
     experimental = { ghost_text = True },
@@ -18,9 +20,12 @@ profile = p => {
                documentation = { border = "rounded" } },
   };
   E.module "Completion" [
-    G.deferredWith { package = p.cmp, entry = "cmp", requires = [p.cmpLsp, p.friendly, p.snip, p.kind, p.pairs] }
-      { commands = [], events = ["InsertEnter", "CmdlineEnter"], needs = [],
-        companions = [p.cmpBuffer, p.cmpPath, p.cmpSnip, p.cmpCmd] } """
+    G.deferredWith cmp {
+      commands = [], events = ["InsertEnter", "CmdlineEnter"], needs = [],
+      companions = [
+        plugins["cmp-buffer"], plugins["cmp-path"], plugins.cmp_luasnip, plugins["cmp-cmdline"],
+      ],
+    } """
 local cmp, snip = require('cmp'), require('luasnip')
 require('luasnip.loaders.from_vscode').lazy_load()
 local config = ${U.render settings}

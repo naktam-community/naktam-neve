@@ -1,17 +1,18 @@
-!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
+!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk",
+   plugins = "input:plugins" }
 
-Inputs : Type
-Inputs = { plenary : O.StoreRef, telescope : O.StoreRef, fzf : O.StoreRef,
-           selectUi : O.StoreRef, harpoon : O.StoreRef, project : O.StoreRef,
-           todo : O.StoreRef, gitsigns : O.StoreRef, diffview : O.StoreRef,
-           lazygitPlugin : O.StoreRef, trouble : O.StoreRef, oil : O.StoreRef,
-           icons : O.StoreRef }
-
-profile : Inputs -> E.Module
-profile = p => {
-  plugin : O.StoreRef -> Text -> G.Plugin = package => entry => { package, entry, requires = [p.plenary] };
-  telescope : G.Plugin = { package = p.telescope, entry = "telescope", requires = [p.plenary, p.fzf, p.selectUi, p.icons] };
-  harpoon = plugin p.harpoon "harpoon";
+profile : E.Module
+profile = {
+  plenary = plugins["plenary-nvim"];
+  use : O.StoreRef -> Text -> G.Plugin = package => entry => { package, entry, requires = [plenary] };
+  telescope : G.Plugin = {
+    package = plugins["telescope-nvim"], entry = "telescope",
+    requires = [
+      plenary, plugins["telescope-fzf-native-nvim"],
+      plugins["telescope-ui-select-nvim"], plugins["nvim-web-devicons"],
+    ],
+  };
+  harpoon = use plugins.harpoon2 "harpoon";
   mark = key => desc => body => E.key E.Normal key desc (E.WithPlugin harpoon "local h = require('harpoon'); ${body}");
   picker = key => name => desc => { cmd = "Telescope ${name}"; E.key E.Normal key desc (E.WithPlugin telescope "vim.cmd(${U.quote cmd})") };
   oil = U.encode {
@@ -23,14 +24,17 @@ profile = p => {
       U.field "<C-enter>" (U.string "actions.select_split")],
   };
   E.module "Explore" [
-    G.deferred (plugin p.oil "oil") ["Oil"] [] "require('oil').setup(${U.render oil})",
-    G.setup (plugin p.gitsigns "gitsigns") (U.fields { current_line_blame = False }),
-    G.setup (plugin p.trouble "trouble") [],
-    G.deferred (plugin p.diffview "diffview") ["DiffviewOpen", "DiffviewClose", "DiffviewToggleFiles",
-      "DiffviewFocusFiles", "DiffviewRefresh", "DiffviewFileHistory"] [] "require('diffview').setup()",
-    G.deferred (plugin p.lazygitPlugin "lazygit") ["LazyGit"] [] "",
-    G.deferred (plugin p.todo "todo-comments") [] ["VimEnter"] "require('todo-comments').setup()",
-    G.deferred (plugin p.project "project") [] [] "require('project').setup()",
+    G.deferred (use plugins["oil-nvim"] "oil") ["Oil"] [] "require('oil').setup(${U.render oil})",
+    G.setup (use plugins["gitsigns-nvim"] "gitsigns") (U.fields { current_line_blame = False }),
+    G.setup (use plugins["trouble-nvim"] "trouble") [],
+    G.deferred (use plugins["diffview-nvim"] "diffview") [
+      "DiffviewOpen", "DiffviewClose", "DiffviewToggleFiles",
+      "DiffviewFocusFiles", "DiffviewRefresh", "DiffviewFileHistory",
+    ] [] "require('diffview').setup()",
+    G.deferred (use plugins["lazygit-nvim"] "lazygit") ["LazyGit"] [] "",
+    G.deferred (use plugins["todo-comments-nvim"] "todo-comments") [] ["VimEnter"]
+      "require('todo-comments').setup()",
+    G.deferred (use plugins["project-nvim"] "project") [] [] "require('project').setup()",
     G.deferred harpoon [] [] "require('harpoon'):setup()",
     mark "<leader>ha" "Add file to Harpoon" "h:list():add()",
     mark "<C-e>" "Harpoon menu" "h.ui:toggle_quick_menu(h:list())",

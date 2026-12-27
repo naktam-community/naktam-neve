@@ -4,7 +4,39 @@ source = "src"
 public = []
 
 [dependencies]
-NV = { path = "../naktam-neovim" }
+NV = { git = "https://github.com/naktam-community/naktam-neovim.git", rev = "ec3667fadbcf01b9fc79031e5058ca5e24be32d3" }
 
 [targets]
 default = "Main.nk"
+
+[inputs.tools]
+type = "flake"
+url = "github:NixOS/nixpkgs/23bf3288d87fd6d46b0f2ef6e7050b770839f5d6"
+output = "out"
+
+[inputs.commands]
+from = "tools"
+output = "bin"
+
+[inputs.plugins]
+from = "tools"
+prefix = "vimPlugins"
+
+[inputs.parsers]
+from = "plugins"
+prefix = "nvim-treesitter.parsers"
+
+[inputs.queries]
+from = "plugins"
+prefix = "nvim-treesitter.queries"
+
+# The compiler shipped inside the editor, not the CLI used to build Neve.
+[inputs.compiler]
+type = "flake"
+url = "github:naktam-community/naktam-lang/62a72c7f1abedeb55e041e258e0ce55e32d80029"
+output = "out"
+
+[inputs.nvim-naktam]
+type = "git"
+url = "https://github.com/naktam-community/nvim-naktam.git"
+rev = "ca7071ea5e39f949fa9b4fb35139a5ec24519ad9"

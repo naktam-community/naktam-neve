@@ -1,0 +1,24 @@
+!{ L = "Std/List.nk", O = "Std/Object.nk", P = "NV/Package.nk",
+   tools = "input:tools", commands = "input:commands", compiler = "input:compiler" }
+
+host : P.Host
+host = { bash = tools.bash, neovim = tools["neovim-unwrapped"] }
+
+base : List O.StoreRef
+base = [
+  compiler.default, tools.gitMinimal, tools.ripgrep, tools.fd, tools.lazygit, tools.diffutils,
+  tools.nodejs, tools.python3, tools.python3Packages.debugpy,
+  tools.stylua, tools.nixfmt, tools.prettierd, tools["lua-language-server"], tools.nixd,
+]
+
+full : List O.StoreRef
+full = L.append base [
+  tools.black, tools["google-java-format"], tools.rustfmt, tools["clang-tools"],
+  tools["typescript-language-server"], tools["vscode-langservers-extracted"],
+  tools.pyright, tools.ruff, tools["rust-analyzer"], tools.cargo, tools.rustc, tools.clippy,
+  tools["jdt-language-server"], commands.shellcheck, tools.statix, tools.selene,
+  tools.python3Packages.flake8, tools.cpplint, tools.hlint, tools.checkstyle,
+  tools["golangci-lint"], tools.eslint_d, tools.prettier,
+]
+
+{ host, base, full }

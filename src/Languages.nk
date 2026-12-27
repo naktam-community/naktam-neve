@@ -1,11 +1,9 @@
-!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk", O = "Std/Object.nk" }
+!{ E = "NV/Editor.nk", G = "NV/Plugins.nk", U = "NV/Lua.nk",
+   plugins = "input:plugins",
+   nvimNaktam = "input:nvim-naktam" }
 
-Inputs : Type
-Inputs = { nvimNaktam : O.StoreRef, fidget : O.StoreRef, conform : O.StoreRef, lint : O.StoreRef,
-           lspconfig : O.StoreRef, cmpLsp : O.StoreRef }
-
-profile : Inputs -> E.Module
-profile = p => {
+profile : E.Module
+profile = {
   hints = { inlayHints = {
     includeInlayEnumMemberValueHints = True, includeInlayFunctionLikeReturnTypeHints = True,
     includeInlayFunctionParameterTypeHints = True, includeInlayParameterNameHints = "all",
@@ -33,9 +31,11 @@ profile = p => {
   bind = key => method => desc => E.lspKey E.Normal key desc (E.Lsp method);
   E.module "Languages" [
     -- The plugin owns filetype detection, LSP startup and naktam-std:// buffers.
-    G.runtime "nvim-naktam" [p.nvimNaktam],
-    G.setup { package = p.fidget, entry = "fidget", requires = [] } [],
-    G.configure { package = p.lspconfig, entry = "lspconfig", requires = [p.cmpLsp] } """
+    G.runtime "nvim-naktam" [nvimNaktam],
+    G.setup { package = plugins["fidget-nvim"], entry = "fidget", requires = [] } [],
+    G.configure {
+      package = plugins["nvim-lspconfig"], entry = "lspconfig", requires = [plugins["cmp-nvim-lsp"]],
+    } """
 local settings = ${U.render settings}
 local caps = require('cmp_nvim_lsp').default_capabilities()
 caps.offsetEncoding = {'utf-16'}
@@ -53,7 +53,7 @@ vim.diagnostic.config({float={border='rounded'}, virtual_text={prefix=''}, signs
     E.key E.Normal "<leader>cd" "Line diagnostics" (E.Command "lua vim.diagnostic.open_float()"),
     E.key E.Normal "[d" "Next diagnostic" (E.Command "lua vim.diagnostic.jump({count=1,float=true})"),
     E.key E.Normal "]d" "Previous diagnostic" (E.Command "lua vim.diagnostic.jump({count=-1,float=true})"),
-    G.configure { package = p.conform, entry = "conform", requires = [] } """
+    G.configure { package = plugins["conform-nvim"], entry = "conform", requires = [] } """
 local ft = ${U.render formatters}
 for _, lang in ipairs(${U.render (U.encode web)}) do ft[lang]={'prettierd','prettier',stop_after_first=true} end
 require('conform').setup({notify_on_error=true, formatters_by_ft=ft, format_on_save=function(buf)
@@ -69,7 +69,7 @@ vim.api.nvim_create_user_command('FormatToggle',function(opts)
   scope.disable_autoformat = not scope.disable_autoformat
   vim.notify('Format on save: ' .. (scope.disable_autoformat and 'off' or 'on'))
 end, {bang=true})""",
-    G.configure { package = p.lint, entry = "lint", requires = [] } """
+    G.configure { package = plugins["nvim-lint"], entry = "lint", requires = [] } """
 local lint = require('lint')
 lint.linters_by_ft = ${U.render linters}
 vim.api.nvim_create_autocmd({'BufReadPost','BufWritePost','InsertLeave'}, {callback=function()

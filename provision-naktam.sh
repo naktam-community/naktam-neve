@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Recreate the locked runtime without copying .git or untracked files.
+# Optional local mirrors for developers with sibling Git checkouts. Naktam
+# still fetches the exact revisions and verifies the ordinary project locks.
 set -euo pipefail
 cd "$(dirname "$0")"
-revision=ca7071ea5e39f949fa9b4fb35139a5ec24519ad9
-snapshot=$(mktemp -d)
-trap 'rm -rf "$snapshot"' EXIT
-git -C ../nvim-naktam archive "$revision" | tar -x -C "$snapshot"
-root=$(nix store add-path --name nvim-naktam "$snapshot")
-if ! grep -Fxq "nvimNaktam=store:$root" src/naktam.lock; then
-  echo "Plugin snapshot does not match src/naktam.lock: $root" >&2
-  exit 1
-fi
-printf '%s\n' "$root"
+for repo in naktam-neovim nvim-naktam; do
+  [[ -e ../$repo/.git ]] || continue
+  mirror=$(cd "../$repo" && pwd -P)
+  i=${GIT_CONFIG_COUNT:-0}
+  export "GIT_CONFIG_KEY_$i=url.file://$mirror.insteadOf"
+  export "GIT_CONFIG_VALUE_$i=https://github.com/naktam-community/$repo.git"
+  export GIT_CONFIG_COUNT=$((i + 1))
+done
+
+if [[ $# == 0 ]]; then set -- sync --locked; fi
+exec naktam "$@"

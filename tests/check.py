@@ -34,11 +34,25 @@ def dependencies(output):
     return stores | {r['Input'] for r in refs} | {r['drv']['Input'] for r in named}
 
 
+def members(slots, provider):
+    # A shared slot is labelled by the first module to request it.
+    prefix = provider + '.'
+    names = (slot.split('.', 1)[1] for slot in slots)
+    return {name.removeprefix(prefix) for name in names if name.startswith(prefix)}
+
+
 base, full, init = map(dependencies, ('default', 'full', 'init'))
-assert base < full and {'clangd', 'pyright', 'rustc', 'jdt'} <= full - base
-assert {'naktam', 'luaLs', 'nixd', 'rg', 'fd', 'lazygit'} <= base
-assert {'nvimNaktam', 'dap', 'cmp', 'telescope', 'theme', 'alpha'} <= init
-assert len([k for k in init if k.startswith('parsers')]) == 24
+assert base < full
+assert {'clang-tools', 'pyright', 'rustc', 'jdt-language-server'} <= members(full - base, 'tools')
+assert {'lua-language-server', 'nixd', 'ripgrep', 'fd', 'lazygit'} <= members(base, 'tools')
+assert 'default' in members(base, 'compiler')
+assert 'python3Packages.debugpy' in members(base & init, 'tools')
+assert 'shellcheck' in members(full - base, 'commands')
+assert graph['inputs']['Tools.commands.shellcheck']['Selected']['name'] == 'bin'
+assert 'Languages.nvimNaktam' in init
+assert {'nvim-dap', 'nvim-cmp', 'telescope-nvim', 'catppuccin-nvim', 'alpha-nvim'} <= members(init, 'plugins')
+parsers = members(init, 'parsers')
+assert parsers == members(init, 'queries') and len(parsers) == 24
 assert set(graph['inputs']) == init | full
 print(f'{len(graph["inputs"])} pinned inputs; shared init and distinct tool closures')
 

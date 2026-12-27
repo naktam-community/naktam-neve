@@ -4,30 +4,55 @@ A Naktam port of the enabled editor configuration in [redyf/Neve at 95a8f87](htt
 
 ## Run
 
-On x86-64 Linux with Nix flakes enabled, keep this directory alongside the matching `../naktam-neovim` library and `../nvim-naktam` checkout. From here:
+On x86-64 Linux, use Git, Nix with flakes enabled and a Naktam CLI that supports `naktam inputs` and `naktam sync --locked`. If you're working from a sibling `naktam-lang` checkout with provider support, build the CLI and language server first:
 
 ```sh
-export PATH="$(nix build --no-link --print-out-paths github:naktam-community/naktam-lang/62a72c7f1abedeb55e041e258e0ce55e32d80029)/bin:$PATH"
-./provision-naktam.sh
-naktam sync
-naktam check .
-naktam build .
+(cd ../naktam-lang && nix develop -c cargo build --release --locked -p naktam-cli -p naktam-lsp)
+export PATH="$PWD/../naktam-lang/target/release:$PATH"
+```
+
+From this directory:
+
+```sh
+naktam sync --locked
+naktam check
+naktam build
 ./result/bin/nvim
 ```
 
-The launcher sets `NVIM_APPNAME=naktam-neve`, not `nvim`. Use a Nerd Font for icons. Run `naktam build . --output full` for the profile closest to upstream, or `naktam build . --output init` to inspect `result/init.lua`. Each build replaces `result`. `naktam graph .` shows the three outputs and their edges. Use `naktam lock .` when adding artifact imports, not on every build.
+`sync --locked` restores the pinned `naktam-neovim` source and missing artifact inputs, including the `nvim-naktam` Git snapshot. It needs access to the upstream repositories on a fresh machine. If you have `../naktam-neovim` and `../nvim-naktam` Git checkouts instead, run `./provision-naktam.sh` in place of `naktam sync --locked`. It uses the sibling repositories as local mirrors for that command only. Both routes use the same revisions, not uncommitted files. `naktam sync --offline` checks local availability without fetching.
+
+The launcher sets `NVIM_APPNAME=naktam-neve`, not `nvim`. Use a Nerd Font for icons. Run `naktam build . --output full` for the profile closest to upstream, or `naktam build . --output init` to inspect `result/init.lua`. Each build replaces `result`. `naktam graph .` shows the three outputs and their edges.
 
 Both launchers share a single init and prepend packaged tools to PATH. The default includes the Naktam CLI and native language server, Git, LazyGit, rg, fd, Node, Python, debugpy, StyLua, nixfmt, prettierd, LuaLS and nixd. The full profile additionally packages clangd, TypeScript, ESLint, Pyright, Ruff, Rust Analyzer, Rust tooling, JDT LS and the extra formatters/linters. Servers and linters activate only when their executables are available, including on the inherited PATH.
 
 ## Editing Naktam
 
-Open `./result/bin/nvim src/Main.nk` or start a new `proof.nk`. Both profiles load `nvim-naktam` automatically for `.nk` files. Try `:NaktamSnippet proof` in an empty buffer, then `K` over `?` for the goal and `<leader>ca` for the `Refl` fix. Use `gd` to jump to definitions, including read-only `naktam-std://` sources. `:checkhealth naktam` reports the selected server.
+Both profiles load `nvim-naktam` automatically for `.nk` files. Try `:NaktamSnippet proof` in an empty buffer, then `K` over `?` for the goal and `<leader>ca` for the `Refl` fix. Use `gd` to jump to definitions, including read-only `naktam-std://` sources. `:checkhealth naktam` reports the selected server.
 
-`./provision-naktam.sh` imports the tracked plugin files at `ca7071e` from the sibling Git repository and verifies the resulting store path against `src/naktam.lock`. Run it before the first build on a fresh machine or if the snapshot has been garbage-collected. The built editor does not read the checkout or require a separate `naktam-lsp` installation.
+The CLI and server **inside the launcher** are pinned separately from the build tools. To preserve the original editor outputs, those pins still predate provider syntax. To edit Neve itself with provider diagnostics and completion, use the newer server from the build instructions:
+
+```sh
+NAKTAM_LSP="$(command -v naktam-lsp)" ./result/bin/nvim \
+  --cmd "lua vim.lsp.config('naktam', {cmd = {vim.env.NAKTAM_LSP}})" src/Syntax.nk
+```
 
 ## Configuration
 
-[Main.nk](src/Main.nk) selects 149 outputs from one pinned Nixpkgs revision plus the compiler flake and local plugin snapshot and passes only the required inputs to each module. The editor library resolves keys, options, setup claims and deferred dependencies. Plugin-specific functions and event callbacks use trusted Lua; Naktam encodes settings, declares triggers and owns the runtime roots. No plugin manager or parser download is needed on startup.
+[Main.nk](src/Main.nk) combines seven profiles and builds one shared init. [Tools.nk](src/Tools.nk) defines the host, base PATH and additional full-profile tools. Each feature module selects its own plugins; there is no package record to thread through `Main.nk`.
+
+[naktam.toml](naktam.toml) declares the sources. `plugins`, `parsers` and `queries` are views of the same `tools` flake; `commands` selects `bin` instead of `out` for ShellCheck. For example, [Syntax.nk](src/Syntax.nk) pairs `parsers.rust` with `queries.rust`. To add a language, add its pair there and update the language checks in `tests/`.
+
+```sh
+naktam inputs                              # declared providers
+naktam inputs plugins --search telescope   # locked or cached names
+naktam inputs parsers --refresh            # explicitly discover more names
+naktam inputs queries --refresh
+```
+
+Completion after `plugins.` or `parsers.` uses local names only. Discovery caches live under `.naktam/` and do not change the locks. After adding inputs run `naktam lock` (or `./provision-naktam.sh lock` with local mirrors) and review `src/naktam.lock`. Use `naktam lock --update` to accept changed providers. `naktam.package.lock` separately records the source library digest.
+
+The editor library resolves keys, options, setup claims and deferred dependencies. Plugin-specific functions and event callbacks use trusted Lua; Naktam encodes settings, declares triggers and owns the runtime roots. No plugin manager or parser download is needed on startup.
 
 | Module | What to try |
 | --- | --- |
@@ -52,6 +77,5 @@ Open `./result/bin/nvim src/Main.nk` or start a new `proof.nk`. Both profiles lo
 
 ## Feedback for Naktam
 
-* The entry-only artifact rule makes dependencies auditable but requires 48 imports for 24 parser/query pairs. A typed package family that expands to ordinary named selections would reduce duplication while preserving lock and graph visibility.
 * `StoreRef` does not distinguish an executable output from documentation or support files. ShellCheck's `out` evaluated successfully but only `bin` supplied the command. A reusable executable capability with a checked relative path would catch this before editor startup.
 * Plugin setup dependencies and command conflicts are already checkable in the library. Cycle detection before activation and source locations for conflicting claims would be valuable follow-ups. Runtime plugin maps can still shadow declared keys; the tmux collision required an actual editor test.
