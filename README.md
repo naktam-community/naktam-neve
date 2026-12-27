@@ -2,7 +2,48 @@
 
 A Naktam port of the enabled editor configuration in [redyf/Neve at 95a8f87](https://github.com/redyf/Neve/tree/95a8f874a837f424638731fc5375fff9e4bfc2da). Original configuration and dashboard by Mateus Alves, MIT (see LICENCE). This is not a Nixvim module or a wrapper around the upstream flake. Nixpkgs supplies artifacts, Naktam constructs the editor and tool closures, and Neovim runs the generated Lua.
 
-## Run
+## Use the package — no Naktam installation required
+
+Neve is one example configuration of
+[naktam-neovim](https://github.com/naktam-community/naktam-neovim), not a
+configuration framework. For your own editor, start with that library's
+`examples/Main.nk` and configure it in Naktam. There are no Neve options to
+set in Nix.
+
+From this checkout on x86-64 Linux with Nix flakes enabled:
+
+```sh
+nix run .                    # default launcher
+nix run .#full               # same init, more tools
+nix shell . -c nvim --version
+nix build .#init             # inspect result/init.lua
+```
+
+For NixOS, add an input to your existing `flake.nix`. Use a revision that
+includes the package flake. While developing locally, use e.g.
+`git+file:///absolute/path/to/naktam-neve` instead of the GitHub URL.
+
+```nix
+inputs.neve.url = "github:naktam-community/naktam-neve";
+```
+
+Bind `neve` in your existing `outputs = { self, nixpkgs, neve, ... }: ...`.
+Where you already define `environment.systemPackages` inside that scope, add
+the package directly (or use `.full`):
+
+```nix
+environment.systemPackages = [
+  neve.packages.${pkgs.stdenv.hostPlatform.system}.default
+];
+```
+
+If your configuration is in a separate file, pass `neve` through your existing
+`specialArgs` and accept it alongside `pkgs`. No Neve module, overlay, or
+build-time Naktam evaluation is needed. Avoid installing two providers of
+`bin/nvim` in the same profile. The launcher keeps its data under
+`NVIM_APPNAME=naktam-neve`.
+
+## Build from the Naktam sources
 
 On x86-64 Linux, use Git, Nix with flakes enabled and a Naktam CLI that supports `naktam inputs` and `naktam sync --locked`. If you're working from a sibling `naktam-lang` checkout with provider support, build the CLI and language server first:
 
@@ -72,6 +113,26 @@ The editor library resolves keys, options, setup claims and deferred dependencie
 * Browser preview expects Firefox; terminal multiplexing and the sessionizer shortcut require external programs. Project runners (pytest, Vitest, JUnit and build tools) and a Java debug adapter are not provisioned. The Java attach configuration is not an adapter implementation.
 
 ## Checks
+
+To publish changes, regenerate the package flake **from this checkout**, not
+from a local substitution of the editor library. The published library
+revision remains pinned in `naktam.toml`. Use a CLI with `export flake`:
+
+```sh
+naktam export flake . --output . --main-program default=nvim --main-program full=nvim
+git add flake.nix naktam.generated.nix naktam-builder-*
+nix flake lock
+git add flake.lock
+tests/flake.sh
+```
+
+The generated executable files are native Naktam builders, not copies of
+Neovim or the plugins. Keep them executable and remove obsolete builders when
+they are no longer referenced by `naktam.generated.nix`. `flake.lock` pins
+Nix sources separately from Naktam's source and artifact locks. `tests/flake.sh`
+checks freshness, compares every `.drv` path with `naktam add`, runs both
+launchers and a shell, and evaluates an external NixOS configuration with
+import-from-derivation disabled. It doesn't build an OS image.
 
 `python3 tests/check.py` checks the graph and runs the default build. Add `--full` to run both. Each headless case uses a fresh home with no host commands on PATH. Checks include actual picker windows, dashboard bindings, parser loading, LuaLS attachment, the packaged Naktam plugin’s native LSP and editor suite, save formatting, breakpoint toggling and Neotest adapter loading. They do not validate every language server, GUI, browser, remote debug session or project test run.
 

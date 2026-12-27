@@ -1,0 +1,78 @@
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1797493581,
+        "narHash": "sha256-TqYGLvvevR9E1EF4SG3Juq2yTNZ3bhzbSDR5BchNoX4=",
+        "rev": "1e69be93f90631933f1b6cb823bc985c152d2575",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1144026.1e69be93f906/nixexprs.tar.zst"
+      },
+      "original": {
+        "id": "nixpkgs",
+        "type": "indirect"
+      }
+    },
+    "root": {
+      "inputs": {
+        "source0": "source0",
+        "source1": "source1",
+        "source2": "source2"
+      }
+    },
+    "source0": {
+      "locked": {
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "github"
+      }
+    },
+    "source1": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798255364,
+        "narHash": "sha256-f9MTDlj9fZf/ipz3EoYxD1viqY3PNO5LByvRPJwB1UI=",
+        "ref": "refs/heads/main",
+        "rev": "ca7071ea5e39f949fa9b4fb35139a5ec24519ad9",
+        "revCount": 1,
+        "type": "git",
+        "url": "https://github.com/naktam-community/nvim-naktam.git"
+      },
+      "original": {
+        "rev": "ca7071ea5e39f949fa9b4fb35139a5ec24519ad9",
+        "type": "git",
+        "url": "https://github.com/naktam-community/nvim-naktam.git"
+      }
+    },
+    "source2": {
+      "inputs": {
+        "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1798252895,
+        "narHash": "sha256-bZG0BZUeEdYAbgmYGZ5bwWcVJer4Tb6c9uB9co+qYQ8=",
+        "owner": "naktam-community",
+        "repo": "naktam-lang",
+        "rev": "62a72c7f1abedeb55e041e258e0ce55e32d80029",
+        "type": "github"
+      },
+      "original": {
+        "owner": "naktam-community",
+        "repo": "naktam-lang",
+        "rev": "62a72c7f1abedeb55e041e258e0ce55e32d80029",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
